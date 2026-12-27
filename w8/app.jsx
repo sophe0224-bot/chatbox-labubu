@@ -3,7 +3,8 @@ import { copy } from './copy.js';
 import { stages, select, evidence, leaders, budgetAt, loadBudget, spend } from './model.js';
 import { reply } from './chat.js';
 
-const {useState, useRef, useEffect} = react();
+// This Pages bundle exposes Fragment on React, not on the JSX helpers.
+const {useState, useRef, useEffect, Fragment} = react();
 const num = i => String(i+1).padStart(2,'0');
 const blank = () => ({ answers:Array(6).fill(-1), notes:Array(7).fill(''), post:Array(5).fill(''), ratings:Array(4).fill(''), comment:'', chat:[] });
 const replace = (list,i,value) => list.map((item,k)=>k===i?value:item);
@@ -120,7 +121,7 @@ function Experience({s,lang,step,go,data,change}) {
       <div className="inner">
         <div className="eyeline"><span>{num(step)} / 07 · {concept}</span><button className="switch" onClick={()=>change('language',s('zh','en'))}>{s('中文','English')}</button></div>
         <h2 id="stage" tabIndex="-1">{title}</h2>
-        {!final ? <>
+        {!final ? <Fragment>
           {previous>=0 && <p className="recall">{s('You said','你之前说')} · {num(previous)} <q>{answer(previous)}</q></p>}
           <div className="scene"><img src={'./labubu/'+stages[step].image} alt={s('Labubu collectible','Labubu 收藏玩偶')}/><p>{scene}</p></div>
           {step===3&&<div className="portrait"><h3>{name}</h3><p>{profileExplanation} {s('This describes a few answers today. You can revise them at any time.','这里只反映今天的几次选择，你随时可以回去修改。')}</p>
@@ -133,11 +134,11 @@ function Experience({s,lang,step,go,data,change}) {
           {note}
           <div className="nav"><button disabled={step===0} onClick={()=>go(step-1)}>← {s('Back','上一步')}</button>
             <button className="dark" onClick={()=>go(step+1)}>{step===5?s('See report','查看报告'):answer(step)?s('Continue','继续'):s('Skip','跳过')} →</button></div>
-        </> : <div className="report">
+        </Fragment> : <div className="report">
           <div className="opening"><b>{first>=0?s('Your first response','最初的回答'):s('No responses yet','还没有回答')}</b>
             {first>=0?<blockquote>“{answer(first)}”</blockquote>:<button className="link" onClick={()=>go(0)}>{s('Start at step 01','从第一步开始')} →</button>}</div>
-          {strongest.length>0?<><h3>{s('What came up','你提到的线索')}</h3>
-            {rows.map((ids,i)=>ids.length>0&&<p key={i}><b>{t.names[i]} · {ids.map(num).join(' / ')}</b><br/>{t.definitions[i]} {ids.map(label).join(' / ')}</p>)}</>:
+          {strongest.length>0?<Fragment><h3>{s('What came up','你提到的线索')}</h3>
+            {rows.map((ids,i)=>ids.length>0&&<p key={i}><b>{t.names[i]} · {ids.map(num).join(' / ')}</b><br/>{t.definitions[i]} {ids.map(label).join(' / ')}</p>)}</Fragment>:
             <p>{s('No tagged choices yet. W8 does not infer a motive from skipped steps or free text.','当前没有带标签的选择。W8 不会根据跳过的步骤或自由文本推断动机。')}</p>}
           {answers[3]===0||answers[3]===1?<p><b>{name}</b> · {label(3)} · {profileExplanation}</p>:null}
           <h3>{s('Your responses to the feed','你对模拟动态的反应')}</h3>
@@ -245,8 +246,23 @@ function App() {
 }
 function Mount() {
   const [ready,setReady]=useState(false);
-  useEffect(()=>{document.querySelector('.fallback')?.remove();setReady(true);},[]);
-  useEffect(()=>{if(ready && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();},[ready]);
+  useEffect(()=>setReady(true),[]);
+  useEffect(()=>{
+    if (!ready) return;
+    // Leave the loading screen in place until the first successful render.
+    const fallback=document.querySelector('.fallback');
+    if (fallback) fallback.hidden=true;
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  },[ready]);
   return ready?<App/>:null;
 }
-dom().hydrateRoot(document.getElementById('root'),<Mount/>);
+dom().hydrateRoot(document.getElementById('root'),<Mount/>,{
+  onUncaughtError(error) {
+    console.error(error);
+    const fallback=document.querySelector('.fallback');
+    if (fallback) {
+      fallback.hidden=false;
+      fallback.querySelector('p').textContent='W8 could not start. Reload the page or open a fresh copy. 页面启动失败，请刷新或重新打开文件。';
+    }
+  }
+});

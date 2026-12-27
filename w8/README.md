@@ -20,3 +20,7 @@ Serve the repository root with `python3 -m http.server 8000`. Open http://localh
 Run `node w8/test.mjs` and `node w8/components.test.mjs` with Node 24. Both passed during development. The model tests cover 15,000 response patterns including skips, edits, ties, continuity, chat examples and limits. React element tests exercise English and Chinese flows, language switching, report, post-purchase notes, feedback isolation and reset. The tests mock hooks and events. They do not measure usability or verify browser layout.
 
 Before promotion to gh-pages, check desktop and phone layouts, the print dialog, feedback download and public link from a signed-out browser. For the proposed pilot, invite 5–8 volunteers, ask each to explain one count and to change one answer, then record misunderstandings and design revisions separately from the original survey.
+
+## Startup regression test
+
+Run `node w8/mount.test.mjs` to mount the shipped React build in an in-memory DOM. It checks that the first screen renders, the loading notice is hidden, the event handlers reach the report and the report changes language. Pass the exported HTML path as an argument to run the same checks against its embedded module. The test uses the real renderer and a minimal DOM, without a graphical browser.

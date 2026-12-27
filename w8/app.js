@@ -2,12 +2,16 @@ import { i as react, t as dom } from '../assets/framework-DjPHiq1u.js';
 import { copy } from './copy.js';
 import { stages, select, evidence, leaders, budgetAt, loadBudget, spend } from './model.js';
 import { reply } from './chat.js';
+
+// This Pages bundle exposes Fragment on React, not on the JSX helpers.
 import {r as jsxRuntime} from "../assets/framework-DjPHiq1u.js";
-const {jsx:_jsx,jsxs:_jsxs,Fragment:_Fragment}=jsxRuntime();
+const {jsx:_jsx,jsxs:_jsxs}=jsxRuntime();
+const _Fragment=react().Fragment;
 const {
   useState,
   useRef,
-  useEffect
+  useEffect,
+  Fragment
 } = react();
 const num = i => String(i + 1).padStart(2, '0');
 const blank = () => ({
@@ -324,7 +328,7 @@ function Experience({
           id: "stage",
           tabIndex: "-1",
           children: title
-        }), !final ? _jsxs(_Fragment, {
+        }), !final ? _jsxs(Fragment, {
           children: [previous >= 0 && _jsxs("p", {
             className: "recall",
             children: [s('You said', '你之前说'), " \xB7 ", num(previous), " ", _jsx("q", {
@@ -391,7 +395,7 @@ function Experience({
               onClick: () => go(0),
               children: [s('Start at step 01', '从第一步开始'), " \u2192"]
             })]
-          }), strongest.length > 0 ? _jsxs(_Fragment, {
+          }), strongest.length > 0 ? _jsxs(Fragment, {
             children: [_jsx("h3", {
               children: s('What came up', '你提到的线索')
             }), rows.map((ids, i) => ids.length > 0 && _jsxs("p", {
@@ -721,13 +725,23 @@ function App() {
 }
 function Mount() {
   const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   useEffect(() => {
-    document.querySelector('.fallback')?.remove();
-    setReady(true);
-  }, []);
-  useEffect(() => {
-    if (ready && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (!ready) return;
+    // Leave the loading screen in place until the first successful render.
+    const fallback = document.querySelector('.fallback');
+    if (fallback) fallback.hidden = true;
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [ready]);
   return ready ? _jsx(App, {}) : null;
 }
-dom().hydrateRoot(document.getElementById('root'), _jsx(Mount, {}));
+dom().hydrateRoot(document.getElementById('root'), _jsx(Mount, {}), {
+  onUncaughtError(error) {
+    console.error(error);
+    const fallback = document.querySelector('.fallback');
+    if (fallback) {
+      fallback.hidden = false;
+      fallback.querySelector('p').textContent = 'W8 could not start. Reload the page or open a fresh copy. 页面启动失败，请刷新或重新打开文件。';
+    }
+  }
+});

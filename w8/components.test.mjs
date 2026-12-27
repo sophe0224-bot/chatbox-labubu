@@ -34,6 +34,7 @@ function render(child){
   if(child==null||typeof child==='boolean')return '';
   if(typeof child!=='object')return String(child);
   const {type,props}=child;
+  assert.ok(type, "Invalid JSX element type");
   if(typeof type==='function'){owner=type.name;slot=0;return render(type(props))}
   nodes.push({type,...props});
   if(type==='img') assert.ok(props.src.startsWith(process.argv[2]?'data:image/':'./'));
