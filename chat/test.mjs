@@ -18,6 +18,7 @@ class Node {
   showModal(){this.open=true}
   close(){this.open=false}
   click(){this.onclick?.()}
+  scrollIntoView(){this.scrolled=true}
   focus(){}
   remove(){}
   requestSubmit(){this.pending=this.onsubmit({preventDefault(){}})}
@@ -27,6 +28,7 @@ const strings=[...page.matchAll(/data-i="(\w+)"/g)].map(([,i])=>({dataset:{i}}))
 const data=new Map();
 const context=vm.createContext({
   console,AbortController,URL,Blob,setTimeout,clearTimeout,setInterval:()=>{},
+  window:{scrollTo(){},addEventListener(key,fn){this[key]=fn}},location:{hash:''},
   navigator:{language:'zh-CN'},matchMedia:()=>({matches:true}),
   localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
   document:{getElementById:key=>byId[key],createElement:tag=>new Node(tag),body:new Node('body'),
@@ -49,6 +51,20 @@ async function enter(text){
   assert.ok(answer&&!/回复…|处理好|missed that|Replying/.test(answer));
   return answer;
 }
+assert.equal(byId.landing.hidden,false);
+assert.equal(byId.chatPage.hidden,true);
+assert.equal(byId.en['aria-pressed'],'true');
+byId.zh.click();
+assert.equal(byId.zh['aria-pressed'],'true');
+assert.equal(context.document.documentElement.lang,'zh-CN');
+function visit(hash){
+  context.location.hash=hash;
+  context.window.hashchange();
+  assert.equal(byId.chatPage.hidden,hash!=='#chat');
+  assert.equal(byId.landing.hidden,hash==='#chat');
+}
+visit('#research');assert.ok(byId.research.scrolled);
+visit('#chat');
 draft.value='你好';draft.oninput();draft.oncompositionstart();
 draft.onkeydown({key:'Enter',preventDefault(){}});draft.oncompositionend();
 draft.onkeydown({key:'Enter',shiftKey:true,preventDefault(){}});
@@ -63,6 +79,15 @@ assert.match(await enter('太贵了'),/期待感/);
 assert.match(await enter('你刚才说的 FOMO 是什么意思'),/Fear of Missing Out/);
 assert.match(await enter('谁设计了 labubu'),/Kasing Lung/);
 const count=messages.children.length;
+draft.value='下一条草稿';draft.oninput();
+visit('#home');assert.equal(byId.start.textContent,'继续对话 →');
+byId.en.click();assert.equal(byId.start.textContent,'Resume chat →');
+visit('#research');visit('#chat');
+assert.equal(draft.value,'下一条草稿');
+assert.equal(messages.children.length,count);
+assert.equal(messages.hidden,false);
+visit('#home');byId.zh.click();visit('#chat');
+
 lang.click();assert.equal(count,messages.children.length);
 assert.match(await enter('What is Labubu?'),/The Monsters/);
 assert.match(await enter('It keeps showing up on my feed'),/exposure/);
@@ -82,4 +107,4 @@ assert.equal(messages.children[0].children[0].children.length,0);
 for(let i=0;i<4;i++)await enter('Hi');
 draft.value='more';draft.oninput();assert.equal(send.disabled,true);
 assert.match(byId.notice.textContent,/Daily/);
-console.log('PASS 20 chat turns, IME, follow-ups, language switch, simulated local model + fallback, recap, reset, text safety and usage limit');
+console.log('PASS landing, research, chat, preserved messages and draft, 20 chat turns, IME, follow-ups, language switch, simulated local model + fallback, recap, reset, text safety and usage limit');

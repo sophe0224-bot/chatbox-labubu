@@ -11,17 +11,48 @@
     zh:{hi:'嗨，我是 ',intro:'今天想聊聊 Labubu 的什么事？',about:'研究背景',newChat:'新对话',privacy:'对话仅留在当前页面，刷新后清空。',recap:'回顾对话',save:'保存聊天',draft:'给 W8 发消息…',send:'发送',mode:'本地问答',close:'关闭',pending:'正在回复…',chat:'聊天记录'},
     en:{hi:'Hey, I’m ',intro:'Let’s talk Labubu. What’s on your mind?',about:'Research',newChat:'New chat',privacy:'Chat stays on this page and clears on refresh.',recap:'Look back',save:'Save chat',draft:'Message W8…',send:'Send',mode:'Local guide',close:'Close',pending:'Replying…',chat:'Conversation'}
   };
-  let lang=/^zh/i.test(navigator.language)?'zh':'en';
+  Object.assign(labels.en,{
+    backHome:'← Home', tagline:'Social media → Desire → Reflective choice', experience:'Experience',
+    chatWith:'Chat with W8',resetLabel:'Reset',caseLabel:'Interactive media literacy case study',
+    headline:'Why do we suddenly want a Labubu?',
+    story:'You scroll past an unboxing. A friend clips one to their bag. Then you see “almost gone.” When, if ever, did you start wanting one?',
+    start:'Start the experience →',behind:'Research behind W8 ↓',openChat:'Chat with W8 ↗',
+    freeChat:'Free-form chat',signIn:'No sign-in',what:'What is Labubu?',
+    description:'A character from Kasing Lung’s The Monsters, Labubu appears in blind boxes, on bags and across social feeds. The same toy can be a private comfort or a public statement.',
+    researchLabel:'IRP HL · Research behind W8',question:'How does a toy become a sign of belonging?',
+    topic:'The question',researchBody:'Why do people buy Labubu? My project explores how social media in contemporary China connects a collectible with identity, community and the idea of “new luxury”.',
+    evidence:'The evidence',surveys:'survey responses',interviews:'qualitative interviews',
+    sampleNote:'These figures describe the original study. W8 conversations are separate and stay on your device.',
+    design:'From research to chat',designBody:'A friend’s post can make a design feel familiar. A limited release can make a decision feel urgent. W8 lets you talk through those moments in your own words.',
+    top:'Back to top ↑'
+  });
+  Object.assign(labels.zh,{
+    backHome:'← 首页',tagline:'社交媒体 → 消费欲望 → 反思与选择',experience:'体验介绍',
+    chatWith:'和 W8 聊聊',resetLabel:'重置',caseLabel:'互动媒体素养案例研究',
+    headline:'我们为什么会突然想要一个 Labubu？',
+    story:'刷到一条开箱视频，看到朋友包上挂着同款，又瞥见“即将售罄”。如果你心动了，是从哪一刻开始的？',
+    start:'开始体验 →',behind:'W8 背后的研究 ↓',openChat:'和 W8 聊聊 ↗',
+    freeChat:'自由对话',signIn:'无需登录',what:'Labubu 是什么？',
+    description:'Labubu 来自龙家升的《The Monsters》，出现在盲盒里、包包上和社交动态中。同一个玩偶，既可以带来安慰，也可以表达个性。',
+    researchLabel:'IRP HL · W8 背后的研究',question:'一个玩偶如何成为归属感的象征？',
+    topic:'研究问题',researchBody:'人们为什么购买 Labubu？我的研究探讨当代中国的社交媒体如何将收藏品与身份、归属感和“新奢侈”联系起来。',
+    evidence:'研究方法',surveys:'份问卷回答',interviews:'次定性访谈',
+    sampleNote:'这些数字来自原始研究。W8 的对话仅留在你的设备上，不计入研究样本。',
+    design:'从研究到对话',designBody:'朋友晒出的照片可能让你对一个设计感到熟悉，限量发售的消息又可能让你急着做决定。你可以用自己的话和 W8 聊聊这些时刻。',
+    top:'回到顶部 ↑'
+  });
+  let lang='en';
   let history=[],budget=loadBudget(),busy=false,composing=false,activeRequest,epoch=0;
   const log=$('messages'),draft=$('draft'),panel=$('panel'),details=$('details');
   const say=(zh,en)=>lang==='zh'?zh:en;
-  const focus=()=>draft.focus({preventScroll:true});
+  const focus=()=>{if(!$('chatPage').hidden)draft.focus({preventScroll:true})};
   const focusEnd=()=>{log.scrollTop=log.scrollHeight};
   function resize(){
     draft.style.height='auto';
     draft.style.height=Math.min(draft.scrollHeight,160)+'px';
   }
   function update(){
+    $('start').textContent=history.length||draft.value||busy?say('继续对话 →','Resume chat →'):labels[lang].start;
     const state=budgetAt(budget),available=Math.min(20-state.count,state.tokens/50);
     const secs=Math.max(0,Math.ceil((state.until-Date.now())/1000));
     const blocked=available<=0||secs>0;
@@ -35,6 +66,8 @@
     const t=labels[lang];
     document.documentElement.lang=say('zh-CN','en');
     for(const node of document.querySelectorAll('[data-i]'))node.textContent=t[node.dataset.i];
+    $('zh').setAttribute('aria-pressed',String(lang==='zh'));
+    $('en').setAttribute('aria-pressed',String(lang==='en'));
     $('lang').textContent=say('EN','中文');
     $('mode').textContent=t.mode;
     draft.placeholder=t.draft;
@@ -136,7 +169,8 @@
     details.append(el('p',say('这会清空当前消息和草稿，不会重置聊天额度。','This clears messages and your draft. Usage limits stay the same.')));
     button(say('清空并开始','Clear and start'),()=>{
       epoch++;activeRequest?.abort();busy=false;history=[];draft.value='';log.replaceChildren();
-      toggleThread(false);localize();panel.close();focus();
+      toggleThread(false);localize();panel.close();
+      if($('chatPage').hidden)location.hash='#chat';else focus();
     });
   };
   $('close').onclick=()=>panel.close();
@@ -150,7 +184,30 @@
     }
   };
   $('composer').onsubmit=send;
+  // Switch views in place, keeping chat, draft and active requests in memory.
+  function showPage(){
+    const chat=location.hash==='#chat';
+    if(panel.open)panel.close();
+    $('landing').hidden=chat;
+    $('chatPage').hidden=!chat;
+    document.title=chat?'W8 · Labubu Chat':'W8 · Media Desire Lab';
+    window.scrollTo(0,0);
+    if(chat){
+      resize();focusEnd();
+      if(matchMedia('(pointer:fine)').matches)focus();
+    }else if(location.hash==='#research'){
+      $('research').scrollIntoView({block:'start'});
+    }
+  }
+  $('zh').onclick=()=>{lang='zh';localize()};
+  $('en').onclick=()=>{lang='en';localize()};
+  $('homeReset').onclick=()=>{
+    if(history.length||draft.value||busy){$('reset').click();return}
+    lang='en';localize();
+    if(location.hash==='#home')showPage();else location.hash='#home';
+  };
+  window.addEventListener('hashchange',showPage);
   localize();
+  showPage();
   setInterval(()=>{if(budget.until||budget.count>=20)update()},1000);
-  if(matchMedia('(pointer:fine)').matches)focus();
 })();
